@@ -1604,8 +1604,22 @@ const HEAVIER: &[(&str, [(&str, u32); 2])] = &[
     ("C:\\Windows\\Fonts\\LeelawUI.ttf", [("C:\\Windows\\Fonts\\LeelaUIb.ttf", 0), ("C:\\Windows\\Fonts\\LeelaUIb.ttf", 0)]),
     ("C:\\Windows\\Fonts\\ebrima.ttf", [("C:\\Windows\\Fonts\\ebrimabd.ttf", 0), ("C:\\Windows\\Fonts\\ebrimabd.ttf", 0)]),
 ];
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const HEAVIER: &[(&str, [(&str, u32); 2])] = &[];
+#[cfg(all(unix, not(target_os = "macos")))]
+const HEAVIER: &[(&str, [(&str, u32); 2])] = &[
+    ("/usr/share/fonts/noto/NotoSans-Regular.ttf", [("/usr/share/fonts/noto/NotoSans-Bold.ttf", 0), ("/usr/share/fonts/noto/NotoSans-Bold.ttf", 0)]),
+    ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", [("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0), ("/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", 0)]),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", [("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 0), ("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 0)]),
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", [("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0)]),
+    ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", [("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 0), ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 0)]),
+    ("/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf", [("/usr/share/fonts/opentype/noto/NotoSansCJKkr-Bold.otf", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJKkr-Bold.otf", 0)]),
+    ("/usr/share/fonts/truetype/noto/NotoSansKR-Regular.ttf", [("/usr/share/fonts/truetype/noto/NotoSansKR-Bold.ttf", 0), ("/usr/share/fonts/truetype/noto/NotoSansKR-Bold.ttf", 0)]),
+    ("/usr/share/fonts/noto/NotoSansKR-Regular.ttf", [("/usr/share/fonts/noto/NotoSansKR-Bold.ttf", 0), ("/usr/share/fonts/noto/NotoSansKR-Bold.ttf", 0)]),
+    ("/usr/share/fonts/truetype/nanum/NanumGothic.ttf", [("/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", 0), ("/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", 0)]),
+    ("/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf", [("/usr/share/fonts/truetype/unfonts-core/UnDotumBold.ttf", 0), ("/usr/share/fonts/truetype/unfonts-core/UnDotumBold.ttf", 0)]),
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", [("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0), ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0)]),
+];
 
 #[cfg(target_os = "macos")]
 const CANDIDATES: &[(&str, u32)] = &[
@@ -1622,6 +1636,14 @@ const CANDIDATES: &[(&str, u32)] = &[
     ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 0),
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
     ("/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 0),
+    ("/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf", 0),
+    ("/usr/share/fonts/truetype/noto/NotoSansKR-Regular.ttf", 0),
+    ("/usr/share/fonts/noto/NotoSansKR-Regular.ttf", 0),
+    ("/usr/share/fonts/truetype/nanum/NanumGothic.ttf", 0),
+    ("/usr/share/fonts/truetype/unfonts-core/UnDotum.ttf", 0),
+    ("/usr/share/fonts/truetype/baekmuk/dotum.ttf", 0),
+    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0),
+    ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0),
     ("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf", 0),
     ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
 ];
@@ -1706,7 +1728,7 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: &str, others: &[&str]) {
         let candidates = windows_candidates();
         #[cfg(not(windows))]
         let candidates = CANDIDATES;
-        std::array::from_fn(|w| {
+        let fallbacks: Fallbacks = std::array::from_fn(|w| {
             candidates
                 .iter()
                 .copied()
@@ -1717,7 +1739,23 @@ pub fn install_fonts(ctx: &egui::Context, ui_font: &str, others: &[&str]) {
                     heavy.and_then(mapped).or_else(|| mapped((path, index)))
                 })
                 .collect()
-        })
+        });
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            use skrifa::MetadataProvider;
+            let has_hangul = fallbacks[0].iter().any(|(_, face)| {
+                skrifa::FontRef::from_index(face.bytes, face.index)
+                    .ok()
+                    .and_then(|f| f.charmap().map('가'))
+                    .is_some()
+            });
+            if !has_hangul {
+                log::warn!(
+                    "no system CJK/Hangul font found in fallback paths; install fonts-noto-cjk (Debian/Ubuntu) for Korean/Japanese/Chinese titles"
+                );
+            }
+        }
+        fallbacks
     });
     // Primary fonts: Inter, each lyric font, and the installed fonts in use, these with
     // their own 800.
@@ -2174,5 +2212,44 @@ mod tests {
         .textures_delta
         .clear();
         assert_eq!(ctx.fonts(|f| f.font_image_size())[0], 4096);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn linux_heavier_entries_match_candidate_paths() {
+        for (base, bolds) in HEAVIER {
+            assert!(
+                CANDIDATES.iter().any(|(path, _)| path == base),
+                "HEAVIER base {base} is missing from CANDIDATES"
+            );
+            for (bold_path, _) in bolds {
+                assert!(!bold_path.is_empty(), "empty bold path for {base}");
+            }
+        }
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn linux_cjk_fallback_covers_korean_and_japanese_when_noto_cjk_present() {
+        use skrifa::MetadataProvider;
+
+        let regular_path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
+        let bold_path = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc";
+        if !std::path::Path::new(regular_path).exists() {
+            return;
+        }
+        let sample = "꿈과책과힘과벽日曜日のラブレター";
+        for path in [regular_path, bold_path] {
+            if !std::path::Path::new(path).exists() {
+                continue;
+            }
+            let bytes = map(path).expect("NotoSansCJK should mmap cleanly");
+            assert!(em_metrics(bytes, 0).is_some(), "em_metrics missing for {path}");
+            let font = skrifa::FontRef::from_index(bytes, 0).expect("NotoSansCJK face 0 should parse");
+            let cmap = font.charmap();
+            for ch in sample.chars() {
+                assert!(cmap.map(ch).is_some(), "{path} missing glyph for {ch:?} (U+{:04X})", ch as u32);
+            }
+        }
     }
 }

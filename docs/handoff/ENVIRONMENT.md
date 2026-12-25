@@ -33,3 +33,9 @@ CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 OPENSSL_N
 AEON_EMBEDDED=1 XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2 ./target/release/ytm-rs
 ```
 Weston 14.0.2, virtual DRM output Virtual-1; arbitrary portrait mode not verified. Preserve network topology when changing RAM. Remove forced software GL on real hardware when validating acceleration. Never expose SSH beyond loopback without explicit need.
+
+For Japanese, Korean (Hangul), and Chinese titles with matching regular and bold weights, install `fonts-noto-cjk` on Debian 13 guests instead of partial Japanese-only fallbacks like `fonts-droid-fallback`:
+```sh
+sudo apt update && sudo apt install -y fonts-noto-cjk
+```
+
