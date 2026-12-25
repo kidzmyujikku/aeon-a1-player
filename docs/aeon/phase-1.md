@@ -1,6 +1,6 @@
-# aeon A1 — Phase 1: Embedded UI
+# aeon A1 — Phase 1: Embedded UI (Historical Baseline)
 
-Status: in progress (architecture and planning). This document describes the fork, not a completed implementation.
+> **Status: historical baseline (superseded by `docs/handoff/`).** Preserved for provenance and Phase 0/1.2 context. Active product requirements, UI/UX design, thermal/power policies, and the revised roadmap live in [docs/handoff/README.md](../handoff/README.md).
 
 ## Product
 
