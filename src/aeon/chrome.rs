@@ -112,7 +112,11 @@ fn paint_mini_player(app: &mut App, ui: &mut Ui, rect: Rect, salt: &str) -> bool
     let art_r = Rect::from_center_size(pos2(info_r.left() + 18.0, info_r.center().y), vec2(34.0, 34.0));
     p.rect_filled(art_r, 7.0, theme::CANVAS);
     p.rect_stroke(art_r, 7.0, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
-    widgets::icon_at(ui, art_r.center(), icon::MUSIC, 16.0, if playing { theme::COPPER } else { theme::INK_SECONDARY });
+    if let Some(t) = &track {
+        widgets::paint_song_cover(ui, art_r.shrink(1.0), t, 6.0);
+    } else {
+        widgets::icon_at(ui, art_r.center(), icon::MUSIC, 16.0, theme::INK_SECONDARY);
+    }
 
     let title = track.as_ref().map(|t| t.title.as_str()).unwrap_or(crate::tr!("player-nothing-playing"));
     let sub = track.as_ref().map_or_else(|| crate::tr!("aeon-empty-player").to_owned(), |t| t.artist_line());

@@ -165,6 +165,36 @@ enum QuickPickAction {
     PlayOne(Track),
 }
 
+fn paint_card_cover(
+    ui: &Ui,
+    rect: Rect,
+    card: &Card,
+    square_radius: f32,
+    fallback_index: Option<usize>,
+) {
+    let radius = if card.round {
+        rect.width().min(rect.height()) * 0.5
+    } else {
+        square_radius
+    };
+    ui.painter().rect_filled(rect, radius, theme::CANVAS);
+    ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
+
+    let inner = rect.shrink(1.0);
+    let inner_radius = (radius - 1.0).max(0.0);
+    if let crate::model::Target::Song(t) = &card.target
+        && (!t.thumbs.is_empty() || card.thumbs.is_empty())
+    {
+        widgets::paint_song_cover(ui, inner, t, inner_radius);
+    } else if !card.thumbs.is_empty() {
+        widgets::paint_cover(ui, inner, &card.thumbs, inner_radius, 1.0);
+    } else if let Some(i) = fallback_index {
+        ui.painter().text(rect.center(), Align2::CENTER_CENTER, format!("{:02}", i + 1), app_theme::semibold(10.0), theme::COPPER);
+    } else {
+        ui.painter().circle_filled(rect.center(), 4.0, theme::COPPER);
+    }
+}
+
 fn speed_dial_grid(ui: &mut Ui, salt: usize, title: &str, cards: &[Card]) -> Option<crate::model::Target> {
     if cards.is_empty() {
         return None;
@@ -175,7 +205,8 @@ fn speed_dial_grid(ui: &mut Ui, salt: usize, title: &str, cards: &[Card]) -> Opt
     let gap = 8.0;
     let cols = 3;
     let cell_w = ((ui.available_width() - gap * (cols - 1) as f32) / cols as f32).max(64.0);
-    let cell_h = 84.0;
+    let wide_cell = cell_w >= 150.0;
+    let cell_h = if wide_cell { 72.0 } else { 94.0 };
     let shown: Vec<&Card> = cards.iter().take(6).collect();
     let rows = shown.len().div_ceil(cols);
     let total_h = rows as f32 * cell_h + (rows.saturating_sub(1)) as f32 * gap;
@@ -190,15 +221,19 @@ fn speed_dial_grid(ui: &mut Ui, salt: usize, title: &str, cards: &[Card]) -> Opt
         ui.painter().rect_filled(rect, theme::RADIUS_ROW, theme::SURFACE);
         ui.painter().rect_stroke(rect, theme::RADIUS_ROW, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
 
-        let art_r = Rect::from_min_size(rect.min + vec2(8.0, 8.0), Vec2::splat(34.0));
-        if let crate::model::Target::Song(t) = &card.target {
-            widgets::paint_song_cover(ui, art_r, t, 5.0);
+        if wide_cell {
+            let art_r = Rect::from_min_size(rect.min + vec2(8.0, 8.0), Vec2::splat(56.0));
+            paint_card_cover(ui, art_r, card, 6.0, Some(i));
+            let text_left = art_r.right() + 10.0;
+            let text_w = (rect.right() - text_left - 8.0).max(20.0);
+            let _ = widgets::text_at_elided(ui, pos2(text_left, rect.top() + 18.0), &card.title, app_theme::semibold(11.0), theme::INK, text_w);
+            let _ = widgets::text_at_elided(ui, pos2(text_left, rect.top() + 38.0), &card.subtitle, app_theme::regular(10.0), theme::INK_SECONDARY, text_w);
         } else {
-            ui.painter().rect_filled(art_r, 5.0, theme::CANVAS);
-            ui.painter().text(art_r.center(), Align2::CENTER_CENTER, format!("{:02}", i + 1), app_theme::semibold(10.0), theme::COPPER);
+            let art_r = Rect::from_min_size(rect.min + vec2(8.0, 8.0), Vec2::splat(44.0));
+            paint_card_cover(ui, art_r, card, 6.0, Some(i));
+            let _ = widgets::text_at_elided(ui, pos2(rect.left() + 8.0, rect.bottom() - 36.0), &card.title, app_theme::semibold(11.0), theme::INK, cell_w - 16.0);
+            let _ = widgets::text_at_elided(ui, pos2(rect.left() + 8.0, rect.bottom() - 20.0), &card.subtitle, app_theme::regular(10.0), theme::INK_SECONDARY, cell_w - 16.0);
         }
-        let _ = widgets::text_at_elided(ui, pos2(rect.left() + 8.0, rect.bottom() - 32.0), &card.title, app_theme::semibold(11.0), theme::INK, cell_w - 16.0);
-        let _ = widgets::text_at_elided(ui, pos2(rect.left() + 8.0, rect.bottom() - 17.0), &card.subtitle, app_theme::regular(10.0), theme::INK_SECONDARY, cell_w - 16.0);
         if resp.clicked() {
             chosen = Some(card.target.clone());
         }
@@ -250,12 +285,13 @@ fn cards_carousel(ui: &mut Ui, salt: usize, title: &str, cards: &[Card]) -> Opti
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 for (i, card) in cards.iter().take(8).enumerate() {
-                    let (r, resp) = ui.allocate_exact_size(vec2(120.0, 102.0), Sense::click());
+                    let (r, resp) = ui.allocate_exact_size(vec2(118.0, 156.0), Sense::click());
                     ui.painter().rect_filled(r, theme::RADIUS_ROW, theme::SURFACE);
                     ui.painter().rect_stroke(r, theme::RADIUS_ROW, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
-                    ui.painter().circle_filled(pos2(r.left() + 14.0, r.top() + 16.0), 3.0, theme::COPPER);
-                    let _ = widgets::text_at_elided(ui, pos2(r.left() + 10.0, r.bottom() - 42.0), &card.title, app_theme::semibold(12.0), theme::INK, 100.0);
-                    let _ = widgets::text_at_elided(ui, pos2(r.left() + 10.0, r.bottom() - 22.0), &card.subtitle, app_theme::regular(10.5), theme::INK_SECONDARY, 100.0);
+                    let art_r = Rect::from_min_size(r.min + vec2(8.0, 8.0), Vec2::splat(102.0));
+                    paint_card_cover(ui, art_r, card, 7.0, None);
+                    let _ = widgets::text_at_elided(ui, pos2(r.left() + 8.0, r.top() + 116.0), &card.title, app_theme::semibold(11.5), theme::INK, 102.0);
+                    let _ = widgets::text_at_elided(ui, pos2(r.left() + 8.0, r.top() + 134.0), &card.subtitle, app_theme::regular(10.0), theme::INK_SECONDARY, 102.0);
                     if resp.clicked() {
                         chosen = Some(card.target.clone());
                     }
