@@ -124,3 +124,13 @@ sing-model-all = All vocals
 sing-model-lead = Lead vocal only
 sing-model-all-desc = Takes out every voice, backing vocals too.
 sing-model-lead-desc = Keeps backing vocals and harmonies. A doubled or layered lead voice can stay in.
+
+### aeon A1 embedded player (portrait preview).
+
+aeon-player = Now
+aeon-search = Search
+aeon-search-hint = Search songs
+aeon-search-prompt = Search for a song to get started.
+aeon-empty-player = Find a song in Search.
+aeon-empty-queue = Your queue is empty.
+aeon-no-songs = No songs found.

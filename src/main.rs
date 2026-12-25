@@ -94,6 +94,13 @@ use crossbeam_channel::unbounded;
 /// Window size on first launch, and the smallest it may be (points).
 pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 780.0];
 pub const MIN_SIZE: [f32; 2] = [760.0, 480.0];
+pub const EMBEDDED_SIZE: [f32; 2] = [320.0, 480.0];
+
+/// The portrait UI is opt-in, leaving the upstream desktop and background tests intact.
+pub(crate) fn embedded_mode() -> bool {
+    static EMBEDDED: OnceLock<bool> = OnceLock::new();
+    *EMBEDDED.get_or_init(|| std::env::var_os("AEON_EMBEDDED").is_some() && std::env::var_os("YTM_BACKGROUND").is_none())
+}
 
 fn main() -> eframe::Result {
     // glibc gives each thread that allocates its own heap (up to 8 per core), and what a
@@ -172,6 +179,7 @@ fn main() -> eframe::Result {
     // Dev hook: YTM_BACKGROUND opens the window off-screen, unfocused and off the
     // taskbar, so automated test runs don't pop up over whatever the user is doing.
     let background = std::env::var_os("YTM_BACKGROUND").is_some();
+    let embedded = embedded_mode();
     ui::init_titlebar(&data_dir());
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Aeri")
@@ -187,6 +195,14 @@ fn main() -> eframe::Result {
         .with_titlebar_shown(!ui::titlebar_inset())
         .with_title_shown(!ui::titlebar_inset())
         .with_icon(appicon::get(appicon::load(&data_dir())).icon_data().expect("bundled icons decode"));
+    if embedded {
+        viewport = viewport.with_title("aeon A1")
+            .with_inner_size(EMBEDDED_SIZE)
+            .with_min_inner_size(EMBEDDED_SIZE)
+            .with_resizable(false)
+            .with_decorations(false)
+            .with_fullsize_content_view(false);
+    }
     if background {
         viewport = viewport.with_position([-4000.0, 0.0]).with_inner_size([1920.0, 1057.0]).with_active(false).with_taskbar(false);
     }
@@ -197,7 +213,7 @@ fn main() -> eframe::Result {
     }
     let renderer = renderer::init(&data_dir());
     // Both, so each settles this run's choice.
-    if backdrop::init(&data_dir(), renderer) | ui::init_pill(&data_dir(), renderer) {
+    if (backdrop::init(&data_dir(), renderer) | ui::init_pill(&data_dir(), renderer)) && !embedded {
         viewport = viewport.with_transparent(true);
     }
     let options = eframe::NativeOptions {
@@ -206,7 +222,7 @@ fn main() -> eframe::Result {
             renderer::Renderer::OpenGl => eframe::Renderer::Glow,
             renderer::Renderer::Wgpu => eframe::Renderer::Wgpu,
         },
-        persist_window: !background,
+        persist_window: !background && !embedded,
         // Settings live with the rest of the data: beside the portable exe, or a
         // YTM_DATA_DIR profile (e.g. a clean signed-out one for screenshots).
         persistence_path: Some(data_dir().join("app.ron")),
@@ -243,6 +259,9 @@ fn main() -> eframe::Result {
             i18n::init(language.as_deref());
 
             let ctx = cc.egui_ctx.clone();
+            if embedded {
+                ctx.set_zoom_factor(1.0);
+            }
             theme::install_style(&ctx);
             theme::install_fonts(&ctx, "inter", &[]);
             theme::warm_fonts(&ctx);
@@ -265,7 +284,7 @@ fn main() -> eframe::Result {
             notify::look_up();
             // Keep `aeri:` and `ytm-rs:` links pointing at this copy; dev builds leave it alone
             // (even with YTM_UPDATE_FORCE).
-            if update::installed() && !cfg!(debug_assertions) {
+            if !embedded && update::installed() && !cfg!(debug_assertions) {
                 deeplink::register_protocol();
             }
 
@@ -295,6 +314,9 @@ fn main() -> eframe::Result {
 
             egui_extras::install_image_loaders(&ctx);
             ctx.add_bytes_loader(Arc::new(images::HttpImages::new(backend.clone())));
+            if embedded {
+                ctx.add_texture_loader(Arc::new(images::Textures::default()));
+            }
 
             // Which GL driver this is, for reports of drawing problems (Windows on ARM runs
             // GL through Mesa's D3D12 layer), and for the title bar's driver workaround, which
@@ -340,8 +362,8 @@ fn main() -> eframe::Result {
             }
             // The animated background needs the GPU context; without it the UI falls back
             // to a flat gradient.
-            let shader = std::env::var_os("YTM_NO_SHADER").is_none();
-            if let Some(gl) = &cc.gl {
+            let shader = !embedded && std::env::var_os("YTM_NO_SHADER").is_none();
+            if !embedded && let Some(gl) = &cc.gl {
                 shader::install_glass(gl);
             }
             let bg = match (&cc.gl, &cc.wgpu_render_state) {

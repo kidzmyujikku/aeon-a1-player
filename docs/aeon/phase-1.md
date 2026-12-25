@@ -17,7 +17,7 @@ Rendering isolation reduced Aeri CPU substantially, yet audio stutter persisted.
 | ID | Deliverable | Exit criteria | Status |
 |---|---|---|---|
 | 1.1 | Repository and architecture audit | Pin baseline; map backend, audio, UI and app lifecycle | In progress |
-| 1.2 | Embedded mode | Opt-in viewport and separate shell; desktop continues to launch | Planned |
+| 1.2 | Embedded mode | Opt-in viewport and separate shell; desktop continues to launch | Implemented; build and runtime validation pending |
 | 1.3 | Design system and navigation | Portrait layouts, consistent touch targets, static palette, navigation without desktop sidebar | Planned |
 | 1.4 | Now Playing | Existing state drives track metadata, artwork, elapsed time, play/pause, seek, previous/next; handle empty and error states | Planned |
 | 1.5 | Browse and search | Search input, results, library, queue, loading, empty and failure states; use existing application commands | Planned |
@@ -66,3 +66,11 @@ Original, minimal device-oriented design: dark matte surfaces, legible type, res
 ## First implementation task (1.2)
 
 Add opt-in embedded mode and a lightweight portrait shell in a focused change. Keep desktop startup and backend intact. Validate geometry, navigation, and empty player state first. Do not claim playback wiring or hardware integration until implemented and tested.
+
+## Embedded mode preview
+
+The first implementation is intentionally opt-in. Launch the existing binary without AEON_EMBEDDED for desktop sign-in and settings. Close it before starting the portrait mode (the app retains its existing single-instance handling). Launch with `AEON_EMBEDDED=1` to preview the 320 × 480 logical-point canvas. The shell scales down to fit a smaller available area; confirm true pixels and touch density on the device.
+
+The first shell has a near-black matte palette, muted sage accent, and three working-intent views: Now Playing, song search, and queue. It reuses application actions and the existing artwork loader. It exposes tap-to-seek and transport buttons. Search uses a normal text field (a physical keyboard is usable for preview; the embedded on-screen input is not yet implemented), and currently shows song results only. Account setup and advanced settings still use desktop mode. Reader and Library are future milestones, not inert buttons in this build. The embedded paint path does not render the desktop shell, animated background, or glass. List rendering is limited to visible rows. It suppresses the desktop window fit behavior and upstream updater tick in embedded mode. Desktop mode remains the regression baseline.
+
+Validation is pending: there is no claim yet that the Rust changes compile on the local ARM64 VM, that playback is stable, or that the full UI fits the actual display. Check default desktop launch and the embedded launch; verify controls using authorized media and verify empty and offline states. The geometry module includes two unit tests for the native canvas and a short preview.

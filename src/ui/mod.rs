@@ -19,6 +19,7 @@ mod theme_store;
 mod theme_updates;
 mod dev;
 mod dialogs;
+mod embedded;
 mod find;
 mod hidden;
 mod hotkeys;
@@ -2606,6 +2607,10 @@ fn focus_mini_request(
 impl eframe::App for App {
     /// With a window material, nothing under the pages but what they paint.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        if crate::embedded_mode() {
+            let [r, g, b, _] = Color32::from_rgb(18, 21, 20).to_normalized_gamma_f32();
+            return [r, g, b, 1.0];
+        }
         if self.mini.pill_showing() || crate::backdrop::active() != crate::backdrop::Backdrop::None {
             return [0.0; 4];
         }
@@ -2630,7 +2635,7 @@ impl eframe::App for App {
         let hidden = self.in_tray || ctx.input(|i| i.viewport().minimized == Some(true));
         let tray_interacting = crate::tray::interacting()
             || (self.tray.is_some() && ctx.input(|i| i.viewport().close_requested()));
-        let auto_mini = auto_mini_allowed(
+        let auto_mini = !crate::embedded_mode() && auto_mini_allowed(
             self.auto_mini_on_focus_loss,
             self.signing_in.load(Ordering::Relaxed),
             self.transfer.signing_in.load(Ordering::Relaxed),
@@ -2786,7 +2791,9 @@ impl eframe::App for App {
         self.mini.sync_click_activation(ctx, frame);
         #[cfg(target_os = "macos")]
         self.mac_window(ctx);
-        self.sync_title(ctx);
+        if !crate::embedded_mode() {
+            self.sync_title(ctx);
+        }
         let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
         // Only the full window: the mini player is small and kept in sight, and switching
         // to or from it changes the window under the check. One about to turn into it (focus
@@ -2822,7 +2829,9 @@ impl eframe::App for App {
         self.sync_scrobbles();
         self.sync_history();
         self.sync_server_queue(refocused, now);
-        self.tick_updates(ctx, now);
+        if !crate::embedded_mode() {
+            self.tick_updates(ctx, now);
+        }
         self.tick_themes(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
@@ -2880,6 +2889,10 @@ impl eframe::App for App {
             if let Some(wait) = self.hidden_wait(playing) {
                 ctx.request_repaint_after(wait);
             }
+        } else if crate::embedded_mode() {
+            if playing || self.buffering {
+                pace::repaint_after(ctx, Duration::from_millis(250));
+            }
         } else if np_transition {
             pace::repaint_after(ctx, Duration::from_millis(33));
         } else if playing && !self.np_open && !self.mini.busy() && !widgets::equalizer_shown(ctx) && !shell::browse_moves(self) {
@@ -2909,7 +2922,7 @@ impl eframe::App for App {
         }
         self.rating_settings.share_unlike_settings(&ctx, self.backend.api().epoch());
         widgets::set_double_click_to_play(&ctx, self.double_click_to_play);
-        crate::shader::set_glass_on(self.glass_on);
+        crate::shader::set_glass_on(self.glass_on && !crate::embedded_mode());
         let now = ctx.input(|i| i.time);
         self.sync_ratings(&ctx, now);
         recognize::popout(self, &ctx);
@@ -2926,6 +2939,10 @@ impl eframe::App for App {
                 self.trim = Trim::Page;
                 ctx.request_repaint_after(Duration::from_millis(100));
             }
+            return;
+        }
+        if crate::embedded_mode() {
+            embedded::show(self, ui);
             return;
         }
         self.sync_spectrum();
@@ -3462,7 +3479,9 @@ impl App {
     fn save_to(&mut self, storage: &mut dyn eframe::Storage) {
         // Where eframe reads it back from, before it sizes the window: the saved size is
         // in points at this zoom. Everything else in egui's memory starts fresh.
-        storage.set_string("egui", format!("(options:(zoom_factor:{:?}))", self.zoom));
+        if !crate::embedded_mode() {
+            storage.set_string("egui", format!("(options:(zoom_factor:{:?}))", self.zoom));
+        }
         if std::env::var_os("YTM_MUTE").is_none() {
             storage.set_string("volume", self.audio.own_volume().to_string());
         }
@@ -3846,6 +3865,12 @@ struct StagedNext {
 fn fit_window_to_monitor(ctx: &egui::Context) {
     let done = egui::Id::unique("fit-window-checked");
     if ctx.data(|d| d.get_temp::<bool>(done).unwrap_or(false)) {
+        return;
+    }
+    if crate::embedded_mode() {
+        ctx.data_mut(|d| d.insert_temp(done, true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::from(crate::EMBEDDED_SIZE)));
         return;
     }
     if std::env::var_os("YTM_BACKGROUND").is_some() {
