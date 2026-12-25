@@ -201,7 +201,9 @@ fn main() -> eframe::Result {
             .with_min_inner_size(EMBEDDED_SIZE)
             .with_resizable(false)
             .with_decorations(false)
+            .with_fullscreen(std::env::var_os("AEON_KIOSK").is_some())
             .with_fullsize_content_view(false);
+        log::info!("aeon embedded: {} × {} points, kiosk: {}", EMBEDDED_SIZE[0], EMBEDDED_SIZE[1], std::env::var_os("AEON_KIOSK").is_some());
     }
     if background {
         viewport = viewport.with_position([-4000.0, 0.0]).with_inner_size([1920.0, 1057.0]).with_active(false).with_taskbar(false);

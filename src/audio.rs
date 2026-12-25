@@ -1550,9 +1550,23 @@ impl Output {
         let default_channels = device.default_output_config().map(|c| c.channels()).unwrap_or(2);
         let wanted = output_channels(default_channels);
         let capped = wanted != default_channels;
+        // Opt-in diagnostic for a slow embedded device or virtual audio backend.
+        // Leave normal device negotiation untouched unless explicitly requested.
+        let requested_buffer = if crate::embedded_mode() {
+            std::env::var("AEON_AUDIO_BUFFER_FRAMES").ok()
+                .and_then(|value| value.parse::<u32>().ok())
+                .filter(|frames| (1024..=65536).contains(frames))
+        } else {
+            None
+        };
+        let with_buffer = |builder: DeviceSinkBuilder| match requested_buffer {
+            Some(frames) => builder.with_buffer_size(rodio::cpal::BufferSize::Fixed(frames)),
+            None => builder,
+        };
         let stereo_sink = if capped {
             std::num::NonZero::new(wanted)
                 .and_then(|n| DeviceSinkBuilder::from_device(device.clone()).ok().map(|b| b.with_channels(n)))
+                .map(with_buffer)
                 .and_then(|b| b.with_error_callback(on_error.clone()).open_sink_or_fallback().ok())
                 .filter(|s| s.config().channel_count().get() == wanted)
         } else {
@@ -1563,7 +1577,8 @@ impl Output {
         }
         let opened = match stereo_sink {
             Some(s) => Ok(s),
-            None => DeviceSinkBuilder::from_device(device).and_then(|b| b.with_error_callback(on_error).open_sink_or_fallback()),
+            None => DeviceSinkBuilder::from_device(device).map(with_buffer)
+                .and_then(|b| b.with_error_callback(on_error).open_sink_or_fallback()),
         };
         let sink = match opened {
             Ok(s) => s,
@@ -1593,6 +1608,9 @@ impl Output {
         status.cast_clock.store(false, Ordering::Relaxed);
         // The channels and sample format say what the device got, should it sound wrong on one (#498).
         let config = sink.config();
+        if let Some(frames) = requested_buffer {
+            log::info!("aeon audio buffer: requested {frames} frames; selected {:?} (~{buffer_ms} ms)", config.buffer_size());
+        }
         log::info!("audio: output device {:?} at {} Hz, {} channels, {}", id, rate, config.channel_count(), config.sample_format());
         self.sink = Some(sink);
         self.device = id;

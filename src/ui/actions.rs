@@ -995,7 +995,7 @@ impl App {
 
     /// Into the mini player or back. Full screen ends first, a frame ahead.
     pub(super) fn set_mini(&mut self, ctx: &egui::Context, on: bool, now: f64) {
-        if on == self.mini.active() {
+        if crate::embedded_mode() || on == self.mini.active() {
             return;
         }
         if on && self.fullscreen {

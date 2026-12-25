@@ -2776,15 +2776,17 @@ impl eframe::App for App {
                 }
             }
         }
-        if let Some(on) = self.mini.take_request() {
-            self.set_mini(ctx, on, now);
+        if !crate::embedded_mode() {
+            if let Some(on) = self.mini.take_request() {
+                self.set_mini(ctx, on, now);
+            }
+            self.mini.tick(ctx, now, self.fullscreen);
+            self.mini.snap_after_swipe(ctx, frame, now);
+            #[cfg(target_os = "macos")]
+            self.mini.sync_spaces(frame);
+            #[cfg(windows)]
+            self.mini.sync_spaces(ctx, frame);
         }
-        self.mini.tick(ctx, now, self.fullscreen);
-        self.mini.snap_after_swipe(ctx, frame, now);
-        #[cfg(target_os = "macos")]
-        self.mini.sync_spaces(frame);
-        #[cfg(windows)]
-        self.mini.sync_spaces(ctx, frame);
         self.tray_window(ctx, frame);
         crate::tray::finish_interaction();
         #[cfg(target_os = "macos")]
@@ -3869,8 +3871,12 @@ fn fit_window_to_monitor(ctx: &egui::Context) {
     }
     if crate::embedded_mode() {
         ctx.data_mut(|d| d.insert_temp(done, true));
-        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::from(crate::EMBEDDED_SIZE)));
+        if std::env::var_os("AEON_KIOSK").is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+        } else {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::from(crate::EMBEDDED_SIZE)));
+        }
         return;
     }
     if std::env::var_os("YTM_BACKGROUND").is_some() {
