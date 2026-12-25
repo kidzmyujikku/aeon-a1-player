@@ -34,5 +34,7 @@
 - **Verified checks (x86_64 Ubuntu 24.04 VM, `rustc 1.100.0`):**
   - `cargo clippy --locked --all-targets -- -D warnings` — **PASS** (0 warnings).
   - `cargo test --locked` — **PASS** (`2003 passed` before removing unused `aeon-player`, then `14/14 i18n::tests` + `6/6 aeon::*` passed cleanly after fix).
-  - Interactive GUI smoke test — **pending** (this VM is headless; ready for QEMU Weston visual verification once pushed).
+- **Verified QEMU ARM64 runtime snapshot (`ad42026`, 4 GiB VM, Weston pixman + `LIBGL_ALWAYS_SOFTWARE=1`, elapsed 04:11):**
+  - `ytm-rs` (PID 1029): **RSS 231,624 kB (~226.2 MiB)**, **PSS 146,503 kB (~143.1 MiB)**, **Peak `VmHWM` 233,216 kB (~227.7 MiB)**, **SwapPss 0 kB**, **23 threads**, **15.6% lifetime avg CPU** (under QEMU TCG software GL).
+  - System: `841 MiB` used / `3,066 MiB` available (`0 MiB` swap). RSS stayed within 1.5 MiB of peak over 4m11s.
 - **Next:** Slice 3 — EPUB / TXT Reader (`src/aeon/reader/`).

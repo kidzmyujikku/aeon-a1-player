@@ -326,11 +326,22 @@ fn horizontal_bar(ui: &Ui, at: Pos2, width: f32, id: &str, label: &str, value: u
 }
 
 pub fn local_hhmm() -> String {
-    // Lightweight POSIX wall-clock HH:MM without pulling chrono.
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    #[cfg(unix)]
+    {
+        let t = secs as libc::time_t;
+        let mut tm = std::mem::MaybeUninit::<libc::tm>::zeroed();
+        // SAFETY: `t` and `tm` are valid stack pointers for `localtime_r`.
+        let ptr = unsafe { libc::localtime_r(&t, tm.as_mut_ptr()) };
+        if !ptr.is_null() {
+            // SAFETY: `localtime_r` initialized `tm` when returning non-null.
+            let tm = unsafe { tm.assume_init() };
+            return format!("{:02}:{:02}", tm.tm_hour, tm.tm_min);
+        }
+    }
     let mins = (secs / 60) % (24 * 60);
     format!("{:02}:{:02}", mins / 60, mins % 60)
 }

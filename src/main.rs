@@ -198,14 +198,15 @@ fn main() -> eframe::Result {
         .with_title_shown(!ui::titlebar_inset())
         .with_icon(appicon::get(appicon::load(&data_dir())).icon_data().expect("bundled icons decode"));
     if embedded {
+        let kiosk = std::env::var_os("AEON_KIOSK").is_some();
         viewport = viewport.with_title("aeon A1")
             .with_inner_size(EMBEDDED_SIZE)
             .with_min_inner_size(EMBEDDED_MIN_SIZE)
-            .with_resizable(false)
+            .with_resizable(kiosk)
             .with_decorations(false)
-            .with_fullscreen(std::env::var_os("AEON_KIOSK").is_some())
+            .with_fullscreen(kiosk)
             .with_fullsize_content_view(false);
-        log::info!("aeon embedded: {} × {} points, kiosk: {}", EMBEDDED_SIZE[0], EMBEDDED_SIZE[1], std::env::var_os("AEON_KIOSK").is_some());
+        log::info!("aeon embedded: {} × {} points, kiosk: {kiosk}", EMBEDDED_SIZE[0], EMBEDDED_SIZE[1]);
     }
     if background {
         viewport = viewport.with_position([-4000.0, 0.0]).with_inner_size([1920.0, 1057.0]).with_active(false).with_taskbar(false);
