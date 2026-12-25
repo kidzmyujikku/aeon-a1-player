@@ -246,14 +246,14 @@ fn queue(app: &mut App, ui: &mut Ui, c: &Canvas, view: &mut View) {
     }
 }
 
-pub(super) fn show(app: &mut App, ui: &mut Ui) {
+pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     let area = ui.max_rect();
     let c = Canvas::fit(area);
     if c.scale <= 0.0 {
         return;
     }
     ui.painter().rect_filled(area, 0.0, BG);
-    let view_id = egui::Id::new("aeon-embedded-view");
+    let view_id = egui::Id::unique("aeon-embedded-view");
     let mut view = ui.ctx().data(|d| d.get_temp::<View>(view_id)).unwrap_or_default();
     ui.painter().text(c.point(16.0, 8.0), Align2::LEFT_TOP, "aeon.", theme::bold(26.0 * c.scale), FG);
     if let Some((message, _)) = &app.toast {

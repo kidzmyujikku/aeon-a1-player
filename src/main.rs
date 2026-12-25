@@ -85,6 +85,7 @@ mod webmusic;
 mod ytdlp;
 mod ytm;
 mod vault;
+mod aeon;
 mod ytmapi;
 
 use std::sync::{Arc, OnceLock};
@@ -94,7 +95,8 @@ use crossbeam_channel::unbounded;
 /// Window size on first launch, and the smallest it may be (points).
 pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 780.0];
 pub const MIN_SIZE: [f32; 2] = [760.0, 480.0];
-pub const EMBEDDED_SIZE: [f32; 2] = [320.0, 480.0];
+pub const EMBEDDED_SIZE: [f32; 2] = aeon::theme::BASELINE_SIZE;
+pub const EMBEDDED_MIN_SIZE: [f32; 2] = [320.0, 480.0];
 
 /// The portrait UI is opt-in, leaving the upstream desktop and background tests intact.
 pub(crate) fn embedded_mode() -> bool {
@@ -198,7 +200,7 @@ fn main() -> eframe::Result {
     if embedded {
         viewport = viewport.with_title("aeon A1")
             .with_inner_size(EMBEDDED_SIZE)
-            .with_min_inner_size(EMBEDDED_SIZE)
+            .with_min_inner_size(EMBEDDED_MIN_SIZE)
             .with_resizable(false)
             .with_decorations(false)
             .with_fullscreen(std::env::var_os("AEON_KIOSK").is_some())

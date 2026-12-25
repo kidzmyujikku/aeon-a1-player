@@ -19,7 +19,7 @@ mod theme_store;
 mod theme_updates;
 mod dev;
 mod dialogs;
-mod embedded;
+pub(crate) mod embedded;
 mod find;
 mod hidden;
 mod hotkeys;
@@ -63,7 +63,55 @@ mod song_sound;
 mod undo;
 mod vector;
 mod wheel;
-mod widgets;
+pub(crate) mod widgets;
+
+impl App {
+    pub(crate) fn aeon_playing_track(&self) -> Option<&crate::model::Track> {
+        self.playing_track()
+    }
+
+    pub(crate) fn aeon_is_playing(&self) -> bool {
+        self.playing() || self.buffering
+    }
+
+    pub(crate) fn aeon_progress(&self) -> f32 {
+        let Some(t) = self.playing_track() else {
+            return 0.0;
+        };
+        let total = self.audio.status.stream_duration(self.generation)
+            .or_else(|| t.duration.map(|s| Duration::from_secs(u64::from(s))))
+            .map_or(0.0, |d| d.as_secs_f32());
+        if total <= 0.0 {
+            return 0.0;
+        }
+        let elapsed = self.resume_at.unwrap_or_else(|| self.audio.status.position_smooth()).as_secs_f32();
+        (elapsed / total).clamp(0.0, 1.0)
+    }
+
+    pub(crate) fn aeon_volume(&self) -> f32 {
+        self.audio.own_volume()
+    }
+
+    pub(crate) fn aeon_set_volume(&mut self, vol: f32) {
+        self.audio.set_volume(vol);
+    }
+
+    pub(crate) fn aeon_toggle_play(&mut self) {
+        self.actions.push(Action::TogglePlay);
+    }
+
+    pub(crate) fn aeon_prev(&mut self) {
+        self.prev();
+    }
+
+    pub(crate) fn aeon_next(&mut self) {
+        self.next();
+    }
+
+    pub(crate) fn aeon_search_focused(&self) -> bool {
+        self.search_focused
+    }
+}
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -2608,7 +2656,7 @@ impl eframe::App for App {
     /// With a window material, nothing under the pages but what they paint.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         if crate::embedded_mode() {
-            let [r, g, b, _] = Color32::from_rgb(18, 21, 20).to_normalized_gamma_f32();
+            let [r, g, b, _] = crate::aeon::theme::CANVAS.to_normalized_gamma_f32();
             return [r, g, b, 1.0];
         }
         if self.mini.pill_showing() || crate::backdrop::active() != crate::backdrop::Backdrop::None {
@@ -2833,8 +2881,8 @@ impl eframe::App for App {
         self.sync_server_queue(refocused, now);
         if !crate::embedded_mode() {
             self.tick_updates(ctx, now);
+            self.tick_themes(ctx, now);
         }
-        self.tick_themes(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
             // Autoplay moved on from it, say: its play button starts it again.
@@ -2892,8 +2940,8 @@ impl eframe::App for App {
                 ctx.request_repaint_after(wait);
             }
         } else if crate::embedded_mode() {
-            if playing || self.buffering {
-                pace::repaint_after(ctx, Duration::from_millis(250));
+            if crate::aeon::needs_1hz_repaint(playing || self.buffering) {
+                pace::repaint_after(ctx, Duration::from_secs(1));
             }
         } else if np_transition {
             pace::repaint_after(ctx, Duration::from_millis(33));
@@ -2944,7 +2992,7 @@ impl eframe::App for App {
             return;
         }
         if crate::embedded_mode() {
-            embedded::show(self, ui);
+            crate::aeon::show(self, ui);
             return;
         }
         self.sync_spectrum();
@@ -3481,7 +3529,9 @@ impl App {
     fn save_to(&mut self, storage: &mut dyn eframe::Storage) {
         // Where eframe reads it back from, before it sizes the window: the saved size is
         // in points at this zoom. Everything else in egui's memory starts fresh.
-        if !crate::embedded_mode() {
+        if crate::embedded_mode() {
+            crate::aeon::flush_on_exit();
+        } else {
             storage.set_string("egui", format!("(options:(zoom_factor:{:?}))", self.zoom));
         }
         if std::env::var_os("YTM_MUTE").is_none() {
