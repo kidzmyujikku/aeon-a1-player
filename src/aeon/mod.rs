@@ -5,6 +5,8 @@ pub mod dot_font;
 pub mod health;
 pub mod input;
 pub mod launcher;
+pub mod music;
+pub mod osk;
 pub mod storage;
 pub mod theme;
 
@@ -15,6 +17,7 @@ use egui::{Align2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use self::health::ThermalPolicyEngine;
 use self::input::InputAction;
+use self::music::MusicState;
 use self::storage::AeonStore;
 use crate::theme as app_theme;
 use crate::ui::App;
@@ -38,6 +41,7 @@ pub struct AeonShell {
     pub screen_off: bool,
     pub brightness_pct: u8,
     pub health: ThermalPolicyEngine,
+    pub music: MusicState,
     pub store: Option<AeonStore>,
     pub critical_started: Option<Instant>,
     critical_flushed: bool,
@@ -62,6 +66,7 @@ impl AeonShell {
             screen_off: false,
             brightness_pct,
             health,
+            music: MusicState::default(),
             store,
             critical_started: None,
             critical_flushed: false,
@@ -104,7 +109,7 @@ impl AeonShell {
         if self.locked() {
             return false;
         }
-        matches!(self.route, Route::Music) && playing_or_buffering
+        matches!(self.route, Route::Music) && self.music.needs_1hz_repaint(playing_or_buffering)
     }
 }
 
@@ -185,18 +190,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     match shell.route {
         Route::Launcher => launcher::show(&mut shell, app, ui, body_r, policy),
         Route::Music => {
-            // Slice 1 delegates to existing embedded music view; Slice 2 upgrades to full industrial YTM UI.
-            let mut child = ui.new_child(egui::UiBuilder::new().id_salt("aeon-music-host").max_rect(body_r));
-            crate::ui::embedded::show(app, &mut child);
-            // Compact back pill to Launcher in top-left of music host.
-            let back_r = Rect::from_min_size(pos2(body_r.left() + 8.0, body_r.top() + 4.0), vec2(58.0, 26.0));
-            ui.painter().rect_filled(back_r, 13.0, theme::SURFACE);
-            ui.painter().rect_stroke(back_r, 13.0, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
-            ui.painter().text(back_r.center(), Align2::CENTER_CENTER, "← HOME", app_theme::regular(10.0), theme::INK_SECONDARY);
-            if ui.interact(back_r, ui.scope_id().with("aeon-music-back"), Sense::click()).clicked() {
-                shell.navigate(Route::Launcher);
-                ui.ctx().request_repaint();
-            }
+            let mut m = std::mem::take(&mut shell.music);
+            music::show(&mut shell, &mut m, app, ui, body_r, policy);
+            shell.music = m;
         }
         Route::Reader => placeholder_screen(&mut shell, ui, body_r, "READER", crate::tr!("aeon-slice-reader")),
         Route::Manga => placeholder_screen(&mut shell, ui, body_r, "MANGA", crate::tr!("aeon-slice-manga")),
@@ -322,17 +318,21 @@ mod tests {
             screen_off: false,
             brightness_pct: 72,
             health: ThermalPolicyEngine::new(Box::new(health::MockHealthProvider::from_env_value("normal"))),
+            music: MusicState::default(),
             store: None,
             critical_started: None,
             critical_flushed: false,
         };
-        // Static Launcher: 0 Hz even while music plays in background.
+        // Static Launcher & Music Home: 0 Hz even while music plays in background.
         assert!(!s.needs_1hz_repaint(true));
-        // Music visible + playing: 1 Hz.
         s.route = Route::Music;
+        s.music.view = music::MusicView::Home;
+        assert!(!s.needs_1hz_repaint(true));
+        // Now Playing visible + playing: 1 Hz.
+        s.music.view = music::MusicView::NowPlaying;
         assert!(s.needs_1hz_repaint(true));
         assert!(!s.needs_1hz_repaint(false));
-        // Pocket Lock / Screen Off: strictly 0 Hz even when Music is active.
+        // Pocket Lock / Screen Off: strictly 0 Hz even when Now Playing is active.
         s.pocket_lock = true;
         assert!(!s.needs_1hz_repaint(true));
     }

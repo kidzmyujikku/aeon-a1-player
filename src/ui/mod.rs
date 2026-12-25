@@ -19,7 +19,6 @@ mod theme_store;
 mod theme_updates;
 mod dev;
 mod dialogs;
-pub(crate) mod embedded;
 mod find;
 mod hidden;
 mod hotkeys;
@@ -110,6 +109,146 @@ impl App {
 
     pub(crate) fn aeon_search_focused(&self) -> bool {
         self.search_focused
+    }
+
+    pub(crate) fn aeon_set_search_focus(&mut self, focused: bool) {
+        self.search_focused = focused;
+    }
+
+    pub(crate) fn aeon_home(&self) -> Option<&HomeState> {
+        self.home.as_ref()
+    }
+
+    pub(crate) fn aeon_home_loading(&self) -> bool {
+        self.home_loading
+    }
+
+    pub(crate) fn aeon_ensure_home(&mut self) {
+        if self.home.is_none() && !self.home_loading && !self.offline {
+            self.actions.push(Action::Go(Page::Home));
+        }
+    }
+
+    pub(crate) fn aeon_home_chip(&mut self, params: Option<String>) {
+        self.actions.push(Action::HomeChip(params));
+    }
+
+    pub(crate) fn aeon_play_all(&mut self, tracks: Vec<crate::model::Track>) {
+        if !tracks.is_empty() {
+            self.actions.push(Action::PlayAll(tracks));
+        }
+    }
+
+    pub(crate) fn aeon_open_target(&mut self, target: crate::model::Target) {
+        self.actions.push(Action::Open(target));
+    }
+
+    pub(crate) fn aeon_play_or_toggle(&mut self, track: crate::model::Track) {
+        let action = if self.playing_song().is(&track.id) {
+            Action::TogglePlay
+        } else {
+            Action::Open(crate::model::Target::Song(track))
+        };
+        self.actions.push(action);
+    }
+
+    pub(crate) fn aeon_seek(&mut self, secs: f32) {
+        self.actions.push(Action::Seek(secs));
+    }
+
+    pub(crate) fn aeon_elapsed_total(&self) -> (f32, f32) {
+        let Some(t) = self.playing_track() else {
+            return (0.0, 0.0);
+        };
+        let total = self.audio.status.stream_duration(self.generation)
+            .or_else(|| t.duration.map(|s| Duration::from_secs(u64::from(s))))
+            .map_or(0.0, |d| d.as_secs_f32());
+        let elapsed = self.resume_at.unwrap_or_else(|| self.audio.status.position_smooth()).as_secs_f32();
+        let elapsed = if total > 0.0 { elapsed.min(total) } else { elapsed };
+        (elapsed, total)
+    }
+
+    pub(crate) fn aeon_queue_tracks(&self) -> (Vec<crate::model::Track>, Option<usize>) {
+        let tracks = self.queue.entries.iter().map(|e| e.track.clone()).collect();
+        (tracks, self.queue.index)
+    }
+
+    pub(crate) fn aeon_queue_jump(&mut self, idx: usize) {
+        let action = if self.queue.index == Some(idx) {
+            Action::TogglePlay
+        } else {
+            Action::QueueJump(idx)
+        };
+        self.actions.push(action);
+    }
+
+    pub(crate) fn aeon_lyrics_lines(&self) -> Option<(Vec<(i32, String)>, bool)> {
+        let playing_id = self.playing_track().map(|t| t.id.as_str())?;
+        let (id, set) = self.lyrics.as_ref()?;
+        if id != playing_id {
+            return None;
+        }
+        let best = set.sources.first()?;
+        let synced = best.sync != crate::lyrics::Sync::None;
+        let lines = best.lines.iter()
+            .filter(|l| !l.text.trim().is_empty())
+            .map(|l| (l.start, l.text.clone()))
+            .collect();
+        Some((lines, synced))
+    }
+
+    pub(crate) fn aeon_search_text_mut(&mut self) -> &mut String {
+        &mut self.search_text
+    }
+
+    pub(crate) fn aeon_submit_search(&mut self, query: String) {
+        if !query.is_empty() {
+            self.actions.push(Action::Go(Page::Search(query)));
+        }
+    }
+
+    pub(crate) fn aeon_search_results(&self) -> (Option<Vec<crate::model::Track>>, bool, bool, bool) {
+        let tracks = match &self.page {
+            Page::Search(q) => self.search.as_ref().filter(|r| &r.query == q).map(|r| r.tracks.clone()),
+            _ => None,
+        };
+        (tracks, self.loading, self.offline, self.load_failed)
+    }
+
+    pub(crate) fn aeon_ensure_downloads(&mut self) {
+        if self.downloads.is_none() && !self.loading {
+            self.actions.push(Action::Go(Page::Library(LibTab::Downloads)));
+        }
+    }
+
+    pub(crate) fn aeon_downloads(&self) -> Option<&[crate::model::Track]> {
+        self.downloads.as_deref()
+    }
+
+    pub(crate) fn aeon_ensure_liked(&mut self) {
+        if self.logged_in && self.opened(LIKED_MUSIC).is_none() && !self.loading && !self.offline {
+            self.actions.push(Action::Go(Page::Library(LibTab::Songs)));
+        }
+    }
+
+    pub(crate) fn aeon_liked_tracks(&self) -> Option<&[crate::model::Track]> {
+        self.opened(LIKED_MUSIC).map(|p| p.c.tracks.as_slice())
+    }
+
+    pub(crate) fn aeon_logged_in(&self) -> bool {
+        self.logged_in
+    }
+
+    pub(crate) fn aeon_signing_in(&self) -> bool {
+        self.signing_in.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn aeon_start_sign_in(&self, ctx: &egui::Context) {
+        self.start_sign_in(ctx);
+    }
+
+    pub(crate) fn aeon_sign_out(&mut self) {
+        self.backend.request(crate::backend::Req::Logout);
     }
 }
 
@@ -564,6 +703,7 @@ impl Selection {
     }
 }
 
+#[derive(Clone)]
 pub struct HomeState {
     pub chips: Vec<Chip>,
     pub shelves: Vec<Shelf>,

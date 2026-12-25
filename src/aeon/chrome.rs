@@ -76,6 +76,22 @@ pub fn status_bar(shell: &mut AeonShell, ui: &mut Ui, rect: Rect, policy: Policy
 
 /// Paint the persistent Mini-Player docked at the bottom of Launcher / Library / Settings.
 pub fn mini_player(shell: &mut AeonShell, app: &mut App, ui: &mut Ui, rect: Rect) {
+    if paint_mini_player(app, ui, rect, "aeon-mini") {
+        shell.music.view = super::music::MusicView::NowPlaying;
+        shell.navigate(Route::Music);
+        ui.ctx().request_repaint();
+    }
+}
+
+/// Paint the persistent Mini-Player inside Music browse tabs (opens full-focus Now Playing).
+pub fn mini_player_for_music(music: &mut super::music::MusicState, app: &mut App, ui: &mut Ui, rect: Rect) {
+    if paint_mini_player(app, ui, rect, "aeon-m-mini") {
+        music.view = super::music::MusicView::NowPlaying;
+        ui.ctx().request_repaint();
+    }
+}
+
+fn paint_mini_player(app: &mut App, ui: &mut Ui, rect: Rect, salt: &str) -> bool {
     let p = ui.painter();
     p.rect_filled(rect, 0.0, theme::SURFACE);
     p.line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0, theme::BORDER));
@@ -83,7 +99,6 @@ pub fn mini_player(shell: &mut AeonShell, app: &mut App, ui: &mut Ui, rect: Rect
     let track = app.aeon_playing_track().cloned();
     let playing = app.aeon_is_playing();
     let progress = app.aeon_progress();
-    // 2px Signal Copper progress hairline across top edge.
     let bar = Rect::from_min_size(rect.min, vec2(rect.width(), 2.0));
     p.rect_filled(bar, 0.0, theme::ELEVATED);
     if progress > 0.0 {
@@ -92,12 +107,7 @@ pub fn mini_player(shell: &mut AeonShell, app: &mut App, ui: &mut Ui, rect: Rect
 
     let btn_r = Rect::from_center_size(pos2(rect.right() - 30.0, rect.center().y + 1.0), vec2(38.0, 38.0));
     let info_r = Rect::from_min_max(pos2(rect.left() + 12.0, rect.top() + 4.0), pos2(btn_r.left() - 8.0, rect.bottom() - 2.0));
-
-    let open = ui.interact(info_r, ui.scope_id().with("aeon-mini-open"), Sense::click());
-    if open.clicked() {
-        shell.navigate(Route::Music);
-        ui.ctx().request_repaint();
-    }
+    let opened = ui.interact(info_r, ui.scope_id().with((salt, "open")), Sense::click()).clicked();
 
     let art_r = Rect::from_center_size(pos2(info_r.left() + 18.0, info_r.center().y), vec2(34.0, 34.0));
     p.rect_filled(art_r, 7.0, theme::CANVAS);
@@ -111,13 +121,14 @@ pub fn mini_player(shell: &mut AeonShell, app: &mut App, ui: &mut Ui, rect: Rect
     let _ = widgets::text_at_elided(ui, pos2(text_x, rect.top() + 10.0), title, app_theme::semibold(12.5), theme::INK, text_w);
     let _ = widgets::text_at_elided(ui, pos2(text_x, rect.top() + 28.0), &sub, app_theme::regular(11.0), theme::INK_SECONDARY, text_w);
 
-    let play_resp = ui.interact(btn_r, ui.scope_id().with("aeon-mini-play"), Sense::click());
+    let play_resp = ui.interact(btn_r, ui.scope_id().with((salt, "play")), Sense::click());
     p.circle_filled(btn_r.center(), 19.0, theme::INK);
     widgets::icon_at(ui, btn_r.center(), if playing { icon::PAUSE } else { icon::PLAY }, 16.0, theme::CANVAS);
     if play_resp.clicked() && track.is_some() {
         app.aeon_toggle_play();
         ui.ctx().request_repaint();
     }
+    opened
 }
 
 /// Quick Settings overlay sheet (Brightness, Volume, Offline, Eco, Pocket Lock, Screen-Off, Thermal readout).

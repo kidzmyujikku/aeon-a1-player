@@ -20,17 +20,19 @@
 - Embedded memory snapshot (approx. 35s window, not soak evidence): idle RSS 222,748 kB (~217.5 MiB), PSS 212,001 kB; playback RSS 222,592 kB, PSS 211,846 kB; peak 231,884 kB (~226.5 MiB); system used 392 → 398 MiB, swap 8 MiB.
 - QEMU audio stutter and intermittent speed-up (~13.5–13.7s for 15s MP3) also reproduced in MPV local MP3; VirtIO sound stalled; Intel HDA had 90–100 xruns/10s. Root cause unproven; real hardware audio validation deferred.
 
-## Current milestone (Roadmap Step 4 — Slice 1 Complete)
+## Current milestone (Roadmap Step 4 — Slices 1 & 2 Complete)
 - **Specs & Prototype:** Reconciled `AGENTS.md`, `docs/aeon/phase-1.md`, `REQUIREMENTS.md`, `THERMAL_MANAGEMENT.md`, `DESIGN_SYSTEM.md`, `UI_UX_SPEC.md`, `ARCHITECTURE.md` (Option A modular single-process), and approved the monochromatic industrial HTML prototype.
-- **Slice 1 Implemented (`src/aeon/`):**
-  - `src/aeon/theme.rs` — Monochromatic Industrial tokens (`#0A0B0B`..`#E07A47` Signal Copper) and `360 × 640` baseline (`320 × 480` min).
-  - `src/aeon/dot_font.rs` — Lightweight 5×7 circular dot-matrix heading painter.
-  - `src/aeon/health.rs` — `SystemHealthProvider` (`SysfsHealthProvider` on Linux + `MockHealthProvider` via `AEON_MOCK_HEALTH`) and hysteresis `ThermalPolicyEngine`.
-  - `src/aeon/input.rs` — `InputAction` rotary/side-button abstraction, keyboard simulator, and Pocket Lock filter.
-  - `src/aeon/storage.rs` — Bundled SQLite `aeon.db` (WAL mode, migrations, atomic `flush()` on module switch, exit, and critical shutdown).
-  - `src/aeon/{chrome,launcher,mod}.rs` — Status Bar, Quick Settings sheet, Persistent Mini-Player, Modular Bento Launcher, Pocket Lock / Screen-Off overlay, Critical thermal/battery safety modal, and 0-Hz static idle / 1-Hz active repaint gate in `src/ui/mod.rs`.
+- **Slice 1 Implemented (`src/aeon/`):** `theme.rs`, `dot_font.rs`, `health.rs`, `input.rs`, `storage.rs`, `chrome.rs`, `launcher.rs`, `mod.rs`, and 0-Hz idle / 1-Hz active repaint gate in `src/ui/mod.rs`.
+- **Slice 2 Implemented (`src/aeon/osk.rs`, `src/aeon/music/`):**
+  - Replaced legacy `src/ui/embedded.rs` with the Monochromatic Industrial Music module.
+  - 3-tab browse bar (`Home · Search · Library`, no `Now` footer) + Persistent Mini-Player.
+  - `music/home.rs` — Real `ytm-rs` `app.home` Mood Chips, 3×2 Speed Dial, Quick Picks (`PLAY ALL`), and horizontal Card carousels + Offline banner.
+  - `osk.rs` & `music/mod.rs` — Compact 4-row touch OSK for Search + virtualized song results + 3-segment Library (`Local`, `Liked`, `Account`).
+  - `music/player.rs` — Full-focus Now Playing (no footer, 1 Hz Signal Copper seek bar, 56 px inverted Play/Pause), Queue, and synced/plain Lyrics.
+  - `music/login.rs` — Full on-device WebKitGTK sign-in with Offline & Thermal (`Hot`) gates and automatic WebView teardown.
+  - Tightened repaint gate: Music `Home`, `Search`, and `Library` now stay at **0 Hz static idle**; 1 Hz runs only on `NowPlaying`/`Lyrics` while playing.
 - **Verified checks (x86_64 Ubuntu 24.04 VM, `rustc 1.100.0`):**
   - `cargo clippy --locked --all-targets -- -D warnings` — **PASS** (0 warnings).
-  - `cargo test --locked -- --test-threads=4` — **PASS** (`2006 passed; 0 failed; 53 ignored`, including all new `aeon::*` unit tests).
-  - Interactive GUI smoke test — **pending** (this VM is headless; verify visually on Wayland/X11 or QEMU Weston).
-- **Next:** Slice 2 — Music (`ytm-rs`) industrial UI (3-tab browse with YTM Home shelves, Search + OSK, Library, full-focus Now Playing without footer, Queue, Lyrics, and on-device WebKitGTK Login thermal/teardown guard).
+  - `cargo test --locked` — **PASS** (`2003 passed` before removing unused `aeon-player`, then `14/14 i18n::tests` + `6/6 aeon::*` passed cleanly after fix).
+  - Interactive GUI smoke test — **pending** (this VM is headless; ready for QEMU Weston visual verification once pushed).
+- **Next:** Slice 3 — EPUB / TXT Reader (`src/aeon/reader/`).

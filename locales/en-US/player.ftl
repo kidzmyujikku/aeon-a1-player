@@ -125,9 +125,8 @@ sing-model-lead = Lead vocal only
 sing-model-all-desc = Takes out every voice, backing vocals too.
 sing-model-lead-desc = Keeps backing vocals and harmonies. A doubled or layered lead voice can stay in.
 
-### aeon A1 embedded player (portrait preview).
+### aeon A1 embedded pocket companion.
 
-aeon-player = Now
 aeon-search = Search
 aeon-search-hint = Search songs
 aeon-search-prompt = Search for a song to get started.
@@ -154,3 +153,24 @@ aeon-slice-reader = EPUB / TXT Reader — Slice 3
 aeon-slice-manga = CBZ / RTL Manga — Slice 4
 aeon-slice-drop = On-Demand iOS Web Drop — Slice 5
 aeon-v11-planned = Planned for V1.1 (UI designed in spec)
+aeon-tab-home = Home
+aeon-tab-library = Library
+aeon-play-all = PLAY ALL
+aeon-offline-local-hint = Offline — local & cached ready
+aeon-home-empty = Connect to Wi-Fi to load YouTube Music Home.
+aeon-no-lyrics = No lyrics available for this track.
+aeon-lib-local = Local
+aeon-lib-liked = Liked
+aeon-lib-account = Account
+aeon-empty-downloads = No downloaded or local songs yet.
+aeon-login-title = Full On-Device Sign-In
+aeon-login-open = Manage YouTube Music Sign-In
+aeon-login-launch = Launch WebKitGTK Sign-In
+aeon-login-webview-active = WebKitGTK active — complete sign-in
+aeon-login-signed-in = Signed in on-device (session isolated)
+aeon-login-signed-out = Not signed in · Local playback works offline
+aeon-login-teardown-note = WebKitGTK closes automatically after sign-in.
+aeon-login-continue = Continue to Music
+aeon-login-offline-block = Connect to Wi-Fi before signing in.
+aeon-login-thermal-block = Device is HOT — cool down before sign-in.
+aeon-login-offline-ok = Local playback always works without sign-in.
